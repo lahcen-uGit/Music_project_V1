@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Top Songs</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 60px 24px;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    /* Titre */
+    h1 {
+      text-align: center;
+      font-size: 48px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      margin: 0 0 32px;
+    }
+
+    /* Filtres */
+    #filters {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 48px;
+    }
+
+    #filters label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: #fff;
+      border-radius: 980px;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+    }
+
+    #filters label:has(input:checked) {
+      background: #0071e3;
+      color: #fff;
+    }
+
+    #filters input {
+      accent-color: #0071e3;
+      margin: 0;
+    }
+
+    /* Grille */
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+      color: #86868b;
+    }
+
+    /* Carte */
+    .card {
+      background: #fff;
+      color: #1d1d1f;
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .06);
+      transition: transform .3s, box-shadow .3s;
+    }
+
+    .card:hover {
+      transform: scale(1.03);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, .12);
+    }
+
+    .card img {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+      background: #e8e8ed;
+    }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #86868b;
+    }
+
+    .provider {
+      background: #f5f5f7;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .title {
+      margin-top: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .artist {
+      font-size: 13px;
+      color: #86868b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <h1>Top Songs</h1>
+  <div id="filters"></div>
+  <div id="grid">Chargement...</div>
+
+  <script>
+    const filters = document.getElementById('filters')
+    const grid = document.getElementById('grid')
+
+    // Charge les chansons des plateformes cochées
+    async function loadSongs() {
+      // 1. Quelles cases sont cochées ?
+      const checked = filters.querySelectorAll('input:checked')
+      const ids = []
+      checked.forEach(input => ids.push(input.value))//  ["itunes", "deezer"]
+
+      if (ids.length === 0) {
+        grid.textContent = 'Choisis au moins une plateforme.'
+        return
+      }
+
+      // 2. Demander les chansons au serveur
+      grid.textContent = 'Chargement...'
+      const response = await fetch('/api/songs?providers=' + ids.join(','))
+      const songs = await response.json()
+
+      // 3. Afficher une carte par chanson
+      grid.innerHTML = ''
+      songs.forEach(song => {
+        const card = document.createElement('div')
+        card.className = 'card'
+
+        const img = document.createElement('img')
+        img.src = song.cover
+        card.appendChild(img)
+
+        const meta = document.createElement('div')
+        meta.className = 'meta'
+        meta.innerHTML = '<span class="rank"></span><span class="provider"></span>'
+        meta.querySelector('.rank').textContent = '#' + song.rank
+        meta.querySelector('.provider').textContent = song.provider
+        card.appendChild(meta)
+
+        const title = document.createElement('div')
+        title.className = 'title'
+        title.textContent = song.title
+        card.appendChild(title)
+
+        const artist = document.createElement('div')
+        artist.className = 'artist'
+        artist.textContent = song.artist
+        card.appendChild(artist)
+
+        grid.appendChild(card)
+      })
+    }
+
+    // Au chargement de la page : récupérer les plateformes et créer les cases à cocher
+    async function init() {
+      const response = await fetch('/api/providers')
+      const providers = await response.json()
+
+      providers.forEach(p => {
+        const label = document.createElement('label')
+        const input = document.createElement('input')
+        input.type = 'checkbox'
+        input.value = p.id
+        input.checked = true
+        input.addEventListener('change', loadSongs)   // à chaque clic → recharger les chansons
+
+        label.appendChild(input)
+        label.append(' ' + p.name)
+        filters.appendChild(label)
+      })
+
+      loadSongs()   // premier affichage
+    }
+
+    init()
+  </script>
+</body>
+</html>
